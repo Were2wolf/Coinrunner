@@ -2,39 +2,56 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Coin Runner Pro</title>
+<title>Coin Runner Extreme</title>
 <style>
 body {
     margin: 0;
-    background: #f4f4f4;
-    text-align: center;
     font-family: Arial;
+    background: linear-gradient(to right, #1e3c72, #2a5298);
+    text-align: center;
+    color: white;
 }
+
 canvas {
-    background: white;
-    border: 2px solid black;
+    background: linear-gradient(to bottom, #87CEEB, #e0f7ff);
+    border: 3px solid white;
+    margin-top: 10px;
 }
+
 button {
     padding: 10px 20px;
     margin: 10px;
     font-size: 16px;
     cursor: pointer;
+    border: none;
+    border-radius: 6px;
 }
+
+button:hover {
+    opacity: 0.8;
+}
+
 #footer {
-    margin-top: 10px;
+    position: fixed;
+    bottom: 10px;
+    right: 15px;
     font-weight: bold;
+    font-size: 16px;
+    background: linear-gradient(to right, purple, red);
+    -webkit-background-clip: text;
+    color: transparent;
 }
 </style>
 </head>
 <body>
 
-<h1>Coin Runner</h1>
+<h1>Coin Runner Extreme</h1>
 
 <button onclick="startGame()">Start Game</button>
 <button onclick="showHelp()">How To Play</button>
 
-<br><br>
-<canvas id="gameCanvas" width="800" height="400"></canvas>
+<br>
+<canvas id="gameCanvas" width="900" height="450"></canvas>
 
 <div id="footer">BY: Amirreza Sarabi</div>
 
@@ -42,33 +59,53 @@ button {
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-let player = {x: 50, y: 180, width: 40, height: 40};
-let coin = {x: 300, y: 200, size: 20};
-let enemy = {x: 700, y: 180, width: 40, height: 40};
+let player = {x: 100, y: 200, width: 40, height: 40};
+let coins = [];
+let enemies = [];
 
 let score = 0;
 let lives = 2;
 let level = 1;
-let enemySpeed = 4;
 let gameRunning = false;
-
 let highScore = localStorage.getItem("highScore") || 0;
+
+function spawnCoin() {
+    coins.push({
+        x: Math.random() * 850,
+        y: Math.random() * 400,
+        size: 15 + Math.random() * 10
+    });
+}
+
+function spawnEnemy() {
+    enemies.push({
+        x: 900,
+        y: Math.random() * 400,
+        width: 30 + Math.random() * 20,
+        height: 30 + Math.random() * 20,
+        speed: 3 + Math.random() * level
+    });
+}
 
 function drawPlayer() {
     ctx.fillStyle = "blue";
     ctx.fillRect(player.x, player.y, player.width, player.height);
 }
 
-function drawCoin() {
+function drawCoins() {
     ctx.fillStyle = "gold";
-    ctx.beginPath();
-    ctx.arc(coin.x, coin.y, coin.size, 0, Math.PI * 2);
-    ctx.fill();
+    coins.forEach(c => {
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
 }
 
-function drawEnemy() {
-    ctx.fillStyle = "red";
-    ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+function drawEnemies() {
+    ctx.fillStyle = "darkred";
+    enemies.forEach(e => {
+        ctx.fillRect(e.x, e.y, e.width, e.height);
+    });
 }
 
 function drawUI() {
@@ -80,68 +117,80 @@ function drawUI() {
     ctx.fillText("High Score: " + highScore, 10, 95);
 }
 
+function collision(a, b) {
+    return a.x < b.x + b.width &&
+           a.x + a.width > b.x &&
+           a.y < b.y + b.height &&
+           a.y + a.height > b.y;
+}
+
 function update() {
     if (!gameRunning) return;
 
-    enemy.x -= enemySpeed;
+    ctx.clearRect(0, 0, 900, 450);
 
-    if (enemy.x < -40) {
-        enemy.x = 800;
-    }
-
-    if (collision(player, coin)) {
-        score += 10;
-        coin.x = Math.random() * 700 + 50;
-        coin.y = Math.random() * 300 + 50;
-
-        level = Math.floor(score / 50) + 1;
-        enemySpeed = 4 + level;
-    }
-
-    if (collision(player, enemy)) {
-        lives--;
-        enemy.x = 800;
-
-        if (lives <= 0) {
-            gameOver();
-            return;
-        }
-    }
-
-    ctx.clearRect(0, 0, 800, 400);
     drawPlayer();
-    drawCoin();
-    drawEnemy();
+    drawCoins();
+    drawEnemies();
     drawUI();
 
-    requestAnimationFrame(update);
-}
+    coins.forEach((c, index) => {
+        if (Math.abs(player.x - c.x) < 30 && Math.abs(player.y - c.y) < 30) {
+            score += 10;
+            coins.splice(index, 1);
+            spawnCoin();
+        }
+    });
 
-function collision(a, b) {
-    return a.x < b.x + 20 &&
-           a.x + a.width > b.x &&
-           a.y < b.y + 20 &&
-           a.y + a.height > b.y;
+    enemies.forEach((e, index) => {
+        e.x -= e.speed;
+
+        if (e.x < -50) {
+            enemies.splice(index, 1);
+            spawnEnemy();
+        }
+
+        if (collision(player, e)) {
+            lives--;
+            enemies.splice(index, 1);
+            spawnEnemy();
+
+            if (lives <= 0) {
+                gameOver();
+                return;
+            }
+        }
+    });
+
+    level = Math.floor(score / 80) + 1;
+
+    if (enemies.length < level + 1) {
+        spawnEnemy();
+    }
+
+    requestAnimationFrame(update);
 }
 
 document.addEventListener("keydown", function(e) {
     if (!gameRunning) return;
 
-    if (e.key === "ArrowRight") player.x += 10;
-    if (e.key === "ArrowLeft") player.x -= 10;
-    if (e.key === "ArrowUp") player.y -= 10;
-    if (e.key === "ArrowDown") player.y += 10;
+    if (e.key === "ArrowRight") player.x += 15;
+    if (e.key === "ArrowLeft") player.x -= 15;
+    if (e.key === "ArrowUp") player.y -= 15;
+    if (e.key === "ArrowDown") player.y += 15;
 
-    player.x = Math.max(0, Math.min(760, player.x));
-    player.y = Math.max(0, Math.min(360, player.y));
+    player.x = Math.max(0, Math.min(860, player.x));
+    player.y = Math.max(0, Math.min(410, player.y));
 });
 
 function startGame() {
     score = 0;
     lives = 2;
     level = 1;
-    enemySpeed = 4;
-    enemy.x = 700;
+    coins = [];
+    enemies = [];
+    spawnCoin();
+    spawnEnemy();
     gameRunning = true;
     update();
 }
@@ -154,17 +203,21 @@ function gameOver() {
         localStorage.setItem("highScore", highScore);
     }
 
-    alert("Game Over!\nFinal Score: " + score);
+    alert("Game Over! Final Score: " + score);
 }
 
 function showHelp() {
     alert(
-"HOW TO PLAY:\n\n" +
-"Use arrow keys to move.\n" +
-"Collect coins to get 10 points.\n" +
-"You have 2 lives.\n" +
-"Avoid the red enemy.\n" +
-"The game becomes faster every level."
+"HOW TO PLAY - COIN RUNNER EXTREME\n\n" +
+"In this 2D action game, you control the blue player.\n\n" +
+"Use the arrow keys to move up, down, left, and right.\n\n" +
+"Your main goal is to collect as many coins as possible.\n" +
+"Each coin gives you 10 points.\n\n" +
+"You have 2 lives. When you touch an enemy, you lose one life.\n\n" +
+"Enemies have different sizes and speeds.\n" +
+"The game becomes harder every level.\n" +
+"More enemies appear and they move faster.\n\n" +
+"Try to survive as long as possible and beat the high score!"
     );
 }
 </script>
